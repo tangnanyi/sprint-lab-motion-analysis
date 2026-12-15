@@ -1,4 +1,4 @@
-const CACHE_NAME = "sprint-lab-shell-v1";
+const CACHE_NAME = "sprint-lab-shell-v2";
 const APP_SHELL = [
   "./index.html",
   "./manifest.webmanifest",
