@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d7655">
+  <meta name="description" content="在手机本地分析短跑起跑视频，查看姿态估算与训练记录。支持安装到安卓和 iPhone。">
+  <title>起跑实验室 · 短跑动作分析</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17231f;
+      --muted: #78827d;
+      --line: #e7ebe8;
+      --paper: #fff;
+      --canvas: #f5f7f4;
+      --green: #1d7655;
+      --green-light: #e8f3ed;
+      --amber: #fff8ea;
+      --amber-line: #f0dfbd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .58; }
+    [hidden] { display: none !important; }
+    .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+    aside { display: flex; flex-direction: column; padding: 25px 15px; background: #fff; border-right: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 31px; }
+    .brand-mark { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 12px; color: white; background: var(--green); font-weight: 800; }
+    .brand strong { display: block; font-size: 15px; }
+    .brand small { color: var(--muted); font-size: 10px; letter-spacing: 1px; }
+    .nav-label { padding: 0 12px 9px; color: #a0a9a4; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+    .nav { display: grid; gap: 5px; }
+    .nav button { width: 100%; padding: 11px 12px; border: 0; border-radius: 9px; color: #68736d; background: transparent; text-align: left; }
+    .nav button.active { color: var(--green); background: var(--green-light); font-weight: 650; }
+    .nav-icon { display: inline-block; width: 24px; }
+    .aside-bottom { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    main { min-width: 0; padding: 26px clamp(18px, 4vw, 52px) 48px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 27px; }
+    .breadcrumb { color: var(--muted); font-size: 12px; }
+    .user { display: flex; align-items: center; gap: 9px; }
+    .avatar { display: grid; width: 33px; height: 33px; place-items: center; border-radius: 50%; color: var(--green); background: #dcece3; font-weight: 700; }
+    .user strong { display: block; font-size: 12px; }
+    .user small { color: var(--muted); font-size: 10px; }
+    .heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 5px; font-size: clamp(24px, 3vw, 31px); letter-spacing: -.8px; }
+    h2 { margin: 0; font-size: 15px; }
+    .subtitle { color: var(--muted); }
+    .panel, .stat { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+    .panel { padding: 18px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .small-muted { color: var(--muted); font-size: 11px; }
+    .notice { margin-bottom: 17px; padding: 10px 13px; border: 1px solid var(--amber-line); border-radius: 8px; color: #785f38; background: var(--amber); font-size: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 17px; }
+    .stat { padding: 14px 16px; }
+    .stat-label { color: var(--muted); font-size: 11px; }
+    .stat-value { margin-top: 7px; font-size: 23px; font-weight: 700; }
+    .stat-value small { color: var(--muted); font-size: 11px; font-weight: 400; }
+    .columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(270px, .85fr); gap: 15px; align-items: start; }
+    .video-box { position: relative; display: grid; min-height: 220px; place-items: center; overflow: hidden; border: 1px dashed #cbd6cf; border-radius: 9px; background: linear-gradient(145deg, #eff4f0, #e6ede8); }
+    .video-stage { position: relative; display: none; width: 100%; background: #111; }
+    video { display: block; width: 100%; max-height: 440px; }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .upload-prompt { padding: 22px; text-align: center; }
+    .upload-icon { display: grid; width: 44px; height: 44px; margin: 0 auto 11px; place-items: center; border-radius: 14px; color: var(--green); background: white; font-size: 21px; }
+    .upload-prompt strong { display: block; margin-bottom: 4px; }
+    .upload-prompt p { margin: 0 0 13px; color: var(--muted); font-size: 11px; }
+    .button { padding: 9px 13px; border: 1px solid var(--line); border-radius: 7px; color: #44514a; background: white; }
+    .button:hover { border-color: #9eb9a8; }
+    .button.primary { border-color: var(--green); color: white; background: var(--green); }
+    .button.primary:hover { background: #155e43; }
+    .button.small { padding: 6px 9px; font-size: 11px; }
+    .video-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; }
+    .file-label { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .progress { height: 5px; margin-top: 10px; overflow: hidden; border-radius: 5px; background: #edf0ed; }
+    .progress > div { width: 0; height: 100%; border-radius: inherit; background: var(--green); transition: width .15s; }
+    .status { min-height: 18px; margin-top: 6px; color: var(--muted); font-size: 11px; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .metric { padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
+    .metric-name { color: var(--muted); font-size: 10px; }
+    .metric-value { margin-top: 6px; font-size: 20px; font-weight: 700; }
+    .metric-value small { color: var(--muted); font-size: 10px; font-weight: 400; }
+    .coach-note { margin-top: 11px; padding: 12px; border-radius: 8px; background: #f2f6f3; }
+    .coach-note strong { display: block; margin-bottom: 4px; color: var(--green); font-size: 11px; }
+    .coach-note p { margin: 0; color: #59645e; font-size: 11px; }
+    .sessions { margin-top: 15px; }
+    .session-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid #eef0ee; }
+    .session-title { font-size: 12px; font-weight: 650; }
+    .session-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .tag { padding: 4px 7px; border-radius: 20px; color: var(--green); background: var(--green-light); font-size: 10px; white-space: nowrap; }
+    .empty { padding: 25px 10px; color: var(--muted); font-size: 12px; text-align: center; }
+    .toast { position: fixed; right: 18px; bottom: 18px; z-index: 3; max-width: calc(100vw - 36px); padding: 11px 14px; border-radius: 9px; color: white; background: #263b31; box-shadow: 0 8px 30px #17231f2b; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 850px) {
+      .shell { grid-template-columns: 62px minmax(0, 1fr); }
+      aside { padding: 17px 8px; }
+      .brand { justify-content: center; padding: 0 0 23px; }
+      .brand-copy, .nav-label, .nav-text, .aside-bottom { display: none; }
+      .nav button { padding: 12px 0; text-align: center; }
+      .columns { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      main { padding: 17px 12px calc(26px + env(safe-area-inset-bottom)); }
+      .topbar { margin-bottom: 20px; }
+      .heading { align-items: start; flex-direction: column; }
+      .stats { gap: 7px; }
+      .stat { padding: 11px 9px; }
+      .stat-value { font-size: 20px; }
+      .panel { padding: 13px; }
+      .video-box { min-height: 190px; }
+      .video-actions { align-items: end; }
+      .video-actions .button { flex-shrink: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand"><div class="brand-mark">起</div><div class="brand-copy"><strong>起跑实验室</strong><small>SPRINT LAB</small></div></div>
+      <div class="nav-label">训练工作台</div>
+      <nav class="nav" aria-label="主导航">
+        <button class="active" data-page="overview"><span class="nav-icon">▦</span><span class="nav-text">动作分析</span></button>
+        <button data-page="sessions"><span class="nav-icon">◷</span><span class="nav-text">训练记录</span></button>
+      </nav>
+      <div class="aside-bottom">视频仅在本机处理<br>分析结果仅供训练复盘</div>
+    </aside>
+    <main>
+      <div class="topbar">
+        <div class="breadcrumb">我的训练&nbsp; / &nbsp;<span id="crumb">动作分析</span></div>
+        <div class="user"><div class="avatar">我</div><div><strong>短跑训练者</strong><small>本机训练空间</small></div></div>
+      </div>
+      <section id="overview-page">
+        <div class="heading">
+          <div><h1>短跑动作分析</h1><div class="subtitle">上传侧面拍摄的起跑视频，查看姿态估算。</div></div>
+          <button class="button small" id="install-button">安装到手机</button>
+        </div>
+        <div class="notice">分析使用设备端姿态识别。首次使用需联网加载模型；视频不会上传。结果受机位、遮挡和画质影响，仅作训练参考。</div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">已分析训练</div><div class="stat-value" id="stat-count">0 <small>次</small></div></div>
+          <div class="stat"><div class="stat-label">最近躯干倾角</div><div class="stat-value" id="stat-lean">— <small>度</small></div></div>
+          <div class="stat"><div class="stat-label">最近膝关节角</div><div class="stat-value" id="stat-knee">— <small>度</small></div></div>
+        </div>
+        <div class="columns">
+          <div>
+            <section class="panel">
+              <div class="panel-head"><h2>训练视频</h2><span class="small-muted">推荐侧面、全身入镜</span></div>
+              <div class="video-box">
+                <div class="upload-prompt" id="upload-prompt">
+                  <div class="upload-icon">↑</div>
+                  <strong>选择一段短跑训练视频</strong>
+                  <p>视频在本机预览和分析，不会上传</p>
+                  <button class="button" id="choose-video">选择视频</button>
+                </div>
+                <div class="video-stage" id="video-stage">
+                  <video id="video-preview" controls playsinline preload="metadata"></video>
+                  <canvas id="pose-canvas"></canvas>
+                </div>
+              </div>
+              <input id="video-input" type="file" accept="video/*" hidden>
+              <div class="video-actions">
+                <span class="file-label" id="file-name">支持常见手机视频格式</span>
+                <button class="button primary" id="analyze" disabled>开始分析</button>
+              </div>
+              <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
+              <div class="status" id="status" aria-live="polite"></div>
+            </section>
+            <section class="panel sessions">
+              <div class="panel-head"><h2>最近训练</h2><button class="button small" id="all-sessions">查看全部</button></div>
+              <div id="recent-list"></div>
+            </section>
+          </div>
+          <section class="panel">
+            <div class="panel-head"><h2>姿态估算</h2><span class="small-muted" id="result-label">等待分析</span></div>
+            <div class="metrics">
+              <div class="metric"><div class="metric-name">平均躯干倾角</div><div class="metric-value" id="metric-lean">— <small>度</small></div></div>
+              <div class="metric"><div class="metric-name">平均膝关节角</div><div class="metric-value" id="metric-knee">— <small>度</small></div></div>
+              <div class="metric"><div class="metric-name">可识别采样帧</div><div class="metric-value" id="metric-frames">— <small>帧</small></div></div>
+              <div class="metric"><div class="metric-name">视频时长</div><div class="metric-value" id="metric-duration">— <small>秒</small></div></div>
+            </div>
+            <div class="coach-note"><strong>如何使用</strong><p id="coach-note">选择视频并开始分析。比较同一机位、相近训练条件下的多次结果；姿态估算不能替代教练观察或医疗建议。</p></div>
+          </section>
+        </div>
+      </section>
+      <section class="panel" id="sessions-page" hidden>
+        <div class="panel-head"><h2>训练记录</h2><span class="small-muted">保存在此设备的浏览器中</span></div>
+        <div id="history-list"></div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module">
+    const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+    const VISION_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/+esm";
+    const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
+    const STORAGE_KEY = "sprint-lab-sessions-v1";
+    const connections = [
+      [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24],
+      [23, 24], [23, 25], [25, 27], [27, 29], [29, 31], [24, 26], [26, 28],
+      [28, 30], [30, 32], [27, 31], [28, 32]
+    ];
+    const input = document.getElementById("video-input");
+    const video = document.getElementById("video-preview");
+    const canvas = document.getElementById("pose-canvas");
+    const ctx = canvas.getContext("2d");
+    const stage = document.getElementById("video-stage");
+    const prompt = document.getElementById("upload-prompt");
+    const analyzeButton = document.getElementById("analyze");
+    const status = document.getElementById("status");
+    const progress = document.getElementById("progress");
+    const progressBar = document.getElementById("progress-bar");
+    const toast = document.getElementById("toast");
+    let activeUrl = null;
+    let landmarkerPromise = null;
+    let toastTimer;
+    let analyses = [];
+    let sampledPoses = [];
+    let installPrompt = null;
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
+    }
+
+    function loadAnalyses() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        analyses = Array.isArray(parsed) ? parsed.filter(item =>
+          item && typeof item.date === "string" && Number.isFinite(Date.parse(item.date)) &&
+          typeof item.id === "string" && Number.isFinite(item.lean) &&
+          Number.isFinite(item.knee) && Number.isFinite(item.frames)
+        ).slice(0, 50) : [];
+      } catch (error) {
+        console.error("Could not read local training history.", error);
+        analyses = [];
+        showToast("无法读取本机训练记录；新记录仍可保存。");
+      }
+    }
+
+    function saveAnalyses() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(analyses.slice(0, 50)));
+      } catch (error) {
+        console.error("Could not save local training history.", error);
+        showToast("分析完成，但浏览器无法保存训练记录。");
+      }
+      renderHistory();
+    }
+
+    function formatDate(value) {
+      return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+    }
+
+    function addRow(parent, analysis, includeDelete = false) {
+      const row = document.createElement("div");
+      row.className = "session-row";
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "session-title";
+      title.textContent = "短跑视频动作分析";
+      const meta = document.createElement("div");
+      meta.className = "session-meta";
+      meta.textContent = `${formatDate(analysis.date)} · 躯干 ${analysis.lean}° · 膝关节 ${analysis.knee}°`;
+      info.append(title, meta);
+      row.append(info);
+      if (includeDelete) {
+        const remove = document.createElement("button");
+        remove.className = "button small";
+        remove.type = "button";
+        remove.textContent = "删除";
+        remove.setAttribute("aria-label", `删除 ${formatDate(analysis.date)} 的记录`);
+        remove.addEventListener("click", () => {
+          analyses = analyses.filter(item => item.id !== analysis.id);
+          saveAnalyses();
+        });
+        row.append(remove);
+      } else {
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = "本机保存";
+        row.append(tag);
+      }
+      parent.append(row);
+    }
+
+    function renderHistory() {
+      document.getElementById("stat-count").innerHTML = `${analyses.length} <small>次</small>`;
+      if (analyses[0]) {
+        document.getElementById("stat-lean").innerHTML = `${analyses[0].lean} <small>度</small>`;
+        document.getElementById("stat-knee").innerHTML = `${analyses[0].knee} <small>度</small>`;
+      } else {
+        document.getElementById("stat-lean").innerHTML = "— <small>度</small>";
+        document.getElementById("stat-knee").innerHTML = "— <small>度</small>";
+      }
+      const recent = document.getElementById("recent-list");
+      const history = document.getElementById("history-list");
+      recent.replaceChildren();
+      history.replaceChildren();
+      if (!analyses.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "还没有训练记录。完成一次视频分析后，结果会保存在此设备。";
+        recent.append(empty);
+        const historyEmpty = empty.cloneNode(true);
+        history.append(historyEmpty);
+      } else {
+        analyses.slice(0, 3).forEach(item => addRow(recent, item));
+        analyses.forEach(item => addRow(history, item, true));
+      }
+    }
+
+    function setMetric(id, value, unit) {
+      document.getElementById(id).innerHTML = `${value} <small>${unit}</small>`;
+    }
+
+    async function getLandmarker() {
+      if (!landmarkerPromise) {
+        landmarkerPromise = (async () => {
+          status.textContent = "正在加载姿态识别组件和模型（首次加载需要联网）…";
+          const { FilesetResolver, PoseLandmarker } = await import(VISION_URL);
+          const vision = await FilesetResolver.forVisionTasks(WASM_URL);
+          const options = {
+            baseOptions: { modelAssetPath: MODEL_URL },
+            runningMode: "VIDEO",
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.45,
+            minPosePresenceConfidence: 0.45,
+            minTrackingConfidence: 0.45
+          };
+          try {
+            return await PoseLandmarker.createFromOptions(vision, {
+              ...options,
+              baseOptions: { ...options.baseOptions, delegate: "GPU" }
+            });
+          } catch (gpuError) {
+            console.warn("GPU pose delegate unavailable; retrying on CPU.", gpuError);
+            status.textContent = "设备图形加速不可用，正在改用通用模式加载…";
+            return PoseLandmarker.createFromOptions(vision, options);
+          }
+        })().catch(error => {
+          landmarkerPromise = null;
+          console.error("Pose model initialization failed.", error);
+          throw error;
+        });
+      }
+      return landmarkerPromise;
+    }
+
+    function angleAt(a, b, c) {
+      const abx = a.x - b.x;
+      const aby = a.y - b.y;
+      const cbx = c.x - b.x;
+      const cby = c.y - b.y;
+      const denominator = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
+      if (!denominator) return null;
+      const cosine = Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / denominator));
+      return Math.acos(cosine) * 180 / Math.PI;
+    }
+
+    function visible(point) {
+      return point && (point.visibility ?? 1) >= 0.45;
+    }
+
+    function calculatePose(landmarks) {
+      const sides = [[11, 23, 25, 27], [12, 24, 26, 28]];
+      const side = sides
+        .map(indices => ({ indices, score: indices.reduce((sum, index) => sum + (landmarks[index]?.visibility ?? 0), 0) }))
+        .sort((a, b) => b.score - a.score)[0].indices;
+      const [shoulderIndex, hipIndex, kneeIndex, ankleIndex] = side;
+      const shoulder = landmarks[shoulderIndex];
+      const hip = landmarks[hipIndex];
+      const knee = landmarks[kneeIndex];
+      const ankle = landmarks[ankleIndex];
+      if (![shoulder, hip, knee, ankle, landmarks[11], landmarks[12], landmarks[23], landmarks[24]].every(visible)) return null;
+      const shoulderCenter = {
+        x: (landmarks[11].x + landmarks[12].x) / 2,
+        y: (landmarks[11].y + landmarks[12].y) / 2
+      };
+      const hipCenter = {
+        x: (landmarks[23].x + landmarks[24].x) / 2,
+        y: (landmarks[23].y + landmarks[24].y) / 2
+      };
+      const trunkLean = Math.atan2(
+        Math.abs(shoulderCenter.x - hipCenter.x),
+        Math.abs(shoulderCenter.y - hipCenter.y)
+      ) * 180 / Math.PI;
+      const kneeAngle = angleAt(hip, knee, ankle);
+      if (!Number.isFinite(trunkLean) || !Number.isFinite(kneeAngle)) return null;
+      return { trunkLean, kneeAngle, landmarks };
+    }
+
+    function drawPose(pose) {
+      const rect = video.getBoundingClientRect();
+      const width = Math.round(rect.width * devicePixelRatio);
+      const height = Math.round(rect.height * devicePixelRatio);
+      if (!width || !height) return;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      ctx.clearRect(0, 0, width, height);
+      if (!pose) return;
+      ctx.lineWidth = Math.max(2, width / 240);
+      ctx.strokeStyle = "#ffb253";
+      ctx.fillStyle = "#ecfff4";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const [from, to] of connections) {
+        const a = pose.landmarks[from];
+        const b = pose.landmarks[to];
+        if (!visible(a) || !visible(b)) continue;
+        ctx.beginPath();
+        ctx.moveTo(a.x * width, a.y * height);
+        ctx.lineTo(b.x * width, b.y * height);
+        ctx.stroke();
+      }
+      for (const point of pose.landmarks) {
+        if (!visible(point)) continue;
+        ctx.beginPath();
+        ctx.arc(point.x * width, point.y * height, Math.max(2.5, width / 180), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function renderAnalysis(result, duration) {
+      const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+      const lean = Math.round(mean(result.map(item => item.pose.trunkLean)));
+      const knee = Math.round(mean(result.map(item => item.pose.kneeAngle)));
+      setMetric("metric-lean", lean, "度");
+      setMetric("metric-knee", knee, "度");
+      setMetric("metric-frames", result.length, "帧");
+      setMetric("metric-duration", duration.toFixed(1), "秒");
+      document.getElementById("result-label").textContent = "视频姿态估算";
+      document.getElementById("coach-note").textContent =
+        "数字是抽样画面中的姿态估算，不是技术评分。对比训练变化时，请尽量保持机位、距离和速度一致，并让教练结合现场观察判断。";
+      sampledPoses = result;
+      video.currentTime = result[Math.floor(result.length / 2)].time;
+      drawPose(result[Math.floor(result.length / 2)].pose);
+      const entry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        date: new Date().toISOString(),
+        lean,
+        knee,
+        frames: result.length,
+        duration: Number(duration.toFixed(1))
+      };
+      analyses.unshift(entry);
+      analyses = analyses.slice(0, 50);
+      saveAnalyses();
+    }
+
+    function seekTo(time) {
+      if (Math.abs(video.currentTime - time) < 0.015 && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          video.removeEventListener("seeked", onSeeked);
+          reject(new Error("视频定位超时，请尝试较短或常见格式的视频。"));
+        }, 4000);
+        const onSeeked = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+        video.addEventListener("seeked", onSeeked, { once: true });
+        video.currentTime = time;
+      });
+    }
+
+    function waitForVideoFrame() {
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          video.removeEventListener("loadeddata", onLoaded);
+          reject(new Error("等待视频画面超时，请尝试较短或常见格式的视频。"));
+        }, 8000);
+        const onLoaded = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+        video.addEventListener("loadeddata", onLoaded, { once: true });
+      });
+    }
+
+    async function runAnalysis() {
+      if (!video.src || !Number.isFinite(video.duration) || video.duration <= 0) {
+        showToast("请先选择一段可播放的视频。");
+        return;
+      }
+      analyzeButton.disabled = true;
+      input.disabled = true;
+      progress.hidden = false;
+      progressBar.style.width = "0%";
+      video.pause();
+      try {
+        await waitForVideoFrame();
+        const landmarker = await getLandmarker();
+        const duration = video.duration;
+        const sampleCount = Math.min(120, Math.max(1, Math.ceil(duration * 5)));
+        const interval = duration / sampleCount;
+        const results = [];
+        let lastTimestamp = -1;
+        for (let index = 0; index < sampleCount; index++) {
+          const time = Math.min(index * interval, Math.max(0, duration - 0.04));
+          await seekTo(time);
+          const timestamp = Math.max(Math.round(time * 1000), lastTimestamp + 1);
+          lastTimestamp = timestamp;
+          const detection = landmarker.detectForVideo(video, timestamp);
+          const landmarks = detection.landmarks?.[0];
+          if (landmarks) {
+            const pose = calculatePose(landmarks);
+            if (pose) results.push({ time, pose });
+          }
+          progressBar.style.width = `${Math.round(((index + 1) / sampleCount) * 100)}%`;
+          status.textContent = `正在识别视频画面：${index + 1} / ${sampleCount}`;
+          if (index % 4 === 3) await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        if (!results.length) {
+          throw new Error("没有检测到清晰完整的人体。请让运动员全身入镜、减少遮挡，并使用侧面机位重试。");
+        }
+        renderAnalysis(results, duration);
+        status.textContent = `分析完成：共识别 ${results.length} 个采样画面。`;
+      } catch (error) {
+        console.error("Video analysis failed.", error);
+        status.textContent = error instanceof Error ? error.message : "分析失败，请检查视频后重试。";
+        showToast("分析没有完成，请查看提示并重试。");
+      } finally {
+        analyzeButton.disabled = false;
+        input.disabled = false;
+      }
+    }
+
+    document.getElementById("choose-video").addEventListener("click", () => input.click());
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("video/")) {
+        showToast("请选择视频文件。");
+        input.value = "";
+        return;
+      }
+      if (activeUrl) URL.revokeObjectURL(activeUrl);
+      activeUrl = URL.createObjectURL(file);
+      video.src = activeUrl;
+      stage.style.display = "block";
+      prompt.hidden = true;
+      document.getElementById("file-name").textContent = file.name;
+      document.getElementById("result-label").textContent = "等待分析";
+      status.textContent = "";
+      progress.hidden = true;
+      sampledPoses = [];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      analyzeButton.disabled = true;
+      video.onloadedmetadata = () => { analyzeButton.disabled = false; };
+      video.onerror = () => {
+        status.textContent = "浏览器无法播放此视频格式，请尝试 MP4（H.264）格式。";
+        analyzeButton.disabled = true;
+      };
+    });
+    video.addEventListener("seeked", () => {
+      if (!sampledPoses.length) return;
+      const nearest = sampledPoses.reduce((best, item) =>
+        Math.abs(item.time - video.currentTime) < Math.abs(best.time - video.currentTime) ? item : best
+      );
+      drawPose(Math.abs(nearest.time - video.currentTime) <= 0.5 ? nearest.pose : null);
+    });
+    video.addEventListener("loadedmetadata", () => drawPose(null));
+    analyzeButton.addEventListener("click", runAnalysis);
+    document.getElementById("all-sessions").addEventListener("click", () => {
+      document.querySelector('[data-page="sessions"]').click();
+    });
+    document.querySelectorAll(".nav button").forEach(button => {
+      button.addEventListener("click", () => {
+        const showHistory = button.dataset.page === "sessions";
+        document.querySelectorAll(".nav button").forEach(item => item.classList.toggle("active", item === button));
+        document.getElementById("crumb").textContent = showHistory ? "训练记录" : "动作分析";
+        document.getElementById("overview-page").hidden = showHistory;
+        document.getElementById("sessions-page").hidden = !showHistory;
+      });
+    });
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+    });
+    document.getElementById("install-button").addEventListener("click", async () => {
+      if (!installPrompt) {
+        showToast("安卓：浏览器菜单中选“安装应用”；iPhone：Safari 分享菜单中选“添加到主屏幕”。");
+        return;
+      }
+      try {
+        await installPrompt.prompt();
+        await installPrompt.userChoice;
+        installPrompt = null;
+      } catch (error) {
+        console.error("Could not start app installation.", error);
+        showToast("无法打开安装提示，请使用浏览器菜单添加到主屏幕。");
+      }
+    });
+    window.addEventListener("resize", () => {
+      if (!sampledPoses.length) return;
+      const current = sampledPoses.reduce((best, item) =>
+        Math.abs(item.time - video.currentTime) < Math.abs(best.time - video.currentTime) ? item : best
+      );
+      if (current) drawPose(current.pose);
+    });
+    loadAnalyses();
+    renderHistory();
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js").catch(error => {
+        console.error("Service worker registration failed.", error);
+      });
+    }
+  </script>
+</body>
+</html>
